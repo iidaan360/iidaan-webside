@@ -12,6 +12,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Firebase Realtime Database SDKs (Compat v10) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
     <script>
         tailwind.config = {
@@ -92,7 +95,13 @@
 
     <!-- Top Info Strip -->
     <div class="bg-iidaan-green text-amber-100 text-xs py-2 px-4 text-center border-b border-emerald-800">
-        <span class="font-medium">🌿 IIDAAN — Saliid Macsaro, Bur, Soor & Mishaari • Sicirro Jumlo & Tafaariiq oo Mideysan • 📞 +252 61 500 0000</span>
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-4">
+            <span class="font-medium">🌿 IIDAAN — Saliid Macsaro, Bur, Soor & Mishaari • Sicirro Jumlo & Tafaariiq oo Mideysan • 📞 +252 61 500 0000</span>
+            <button type="button" onclick="openFirebaseSetupModal()" id="cloud-sync-pill" class="inline-flex items-center space-x-1.5 bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-700 text-amber-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-all" title="Xaaladda Xiriirka Cloud Realtime Sync">
+                <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span id="cloud-sync-label">Local Mode (Ku xir Firebase)</span>
+            </button>
+        </div>
     </div>
 
     <!-- =========================================================
@@ -465,6 +474,10 @@
 
                         <!-- Admin-Only Export / Backup / Account Controls -->
                         <div id="admin-only-top-toolbar" class="hidden flex flex-wrap items-center gap-2.5 bg-stone-800/90 p-3.5 rounded-2xl border border-stone-700">
+                            <button onclick="openFirebaseSetupModal()" class="bg-orange-500 hover:bg-orange-400 text-stone-950 font-extrabold px-4 py-2.5 rounded-xl text-xs flex items-center space-x-1.5 shadow-xs transition-all">
+                                <i class="fa-solid fa-fire"></i>
+                                <span>Firebase Sync</span>
+                            </button>
                             <button onclick="openAccountModal()" class="bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold px-4 py-2.5 rounded-xl text-xs flex items-center space-x-1.5 shadow-xs transition-all">
                                 <i class="fa-solid fa-user-plus"></i>
                                 <span>Abuur Akoon</span>
@@ -904,6 +917,68 @@
         </div>
     </div>
 
+    <!-- =========================================================
+         FIREBASE REALTIME SYNC CONFIGURATION MODAL (ADMIN)
+    ========================================================= -->
+    <div id="firebase-setup-modal" class="fixed inset-0 z-50 hidden bg-stone-950/75 backdrop-blur-xs overflow-y-auto p-4 sm:p-6 flex items-center justify-center">
+        <div class="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-stone-200 overflow-hidden fade-in">
+            <div class="px-6 py-4 bg-iidaan-green text-white flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <i class="fa-solid fa-fire text-amber-300 text-lg"></i>
+                    <div>
+                        <h3 class="font-heading font-extrabold text-lg">Firebase Realtime Sync (Live Multi-Device)</h3>
+                        <p class="text-xs text-amber-200">Ku xir database-ka si qiimaha, dalabaadka & caawinaadda ay isla markiiba u wada shaqeeyaan</p>
+                    </div>
+                </div>
+                <button onclick="closeFirebaseSetupModal()" class="p-2 rounded-lg hover:bg-white/10">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div id="firebase-status-banner" class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-950">
+                    <strong>Xaaladda:</strong> Hadda wuxuu ku shaqaynayaa <strong>Local Browser</strong>. Geli xogta mashruucaaga Firebase hoose si dhammaan kombiyuutarrada iyo telefoonnadu ay si toos ah isku cusboonaysiiyaan (Real-Time Sync).
+                </div>
+
+                <div class="bg-stone-50 border border-stone-200 rounded-2xl p-3.5 text-[11px] text-stone-700 space-y-1">
+                    <p class="font-extrabold text-iidaan-green">Sida looga soo qaato Firebase Console:</p>
+                    <p>1. Gal <strong>console.firebase.google.com</strong> → Abuur mashruuc → Fur <strong>Realtime Database</strong> (Start in test mode).</p>
+                    <p>2. Ka soo koobi <strong>apiKey</strong>, <strong>authDomain</strong>, <strong>databaseURL</strong>, iyo <strong>projectId</strong> oo ku buuxi hoos (ama ku dhex qor gudaha koodka <code>DEFAULT_FIREBASE_CONFIG</code>).</p>
+                </div>
+
+                <form onsubmit="saveFirebaseConfigFromUI(event)" class="space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-stone-700 mb-1">API Key *</label>
+                            <input type="text" id="fb-apiKey" required placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-mono focus:border-iidaan-green outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-stone-700 mb-1">Project ID *</label>
+                            <input type="text" id="fb-projectId" required placeholder="iidaan-live-db" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-mono focus:border-iidaan-green outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-stone-700 mb-1">Database URL * (Ugu muhiimsan Realtime Sync)</label>
+                        <input type="url" id="fb-databaseURL" required placeholder="https://iidaan-live-db-default-rtdb.firebaseio.com" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-mono focus:border-iidaan-green outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-stone-700 mb-1">Auth Domain *</label>
+                        <input type="text" id="fb-authDomain" required placeholder="iidaan-live-db.firebaseapp.com" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-mono focus:border-iidaan-green outline-none">
+                    </div>
+
+                    <div class="flex flex-wrap gap-2.5 pt-2">
+                        <button type="submit" class="flex-1 bg-iidaan-green hover:bg-iidaan-leaf text-white font-extrabold py-3 px-4 rounded-xl text-xs shadow-xs transition-all">
+                            <i class="fa-solid fa-plug-circle-check text-amber-300 mr-1.5"></i> Ku Xir & Bilow Realtime Sync
+                        </button>
+                        <button type="button" onclick="disconnectFirebaseConfig()" class="px-4 py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs">
+                            Ka Jar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
@@ -911,6 +986,230 @@
          JAVASCRIPT APPLICATION LOGIC
     ========================================================= -->
     <script>
+        // =========================================================
+        // 0. FIREBASE REALTIME DATABASE CONFIGURATION & SYNC ENGINE
+        // =========================================================
+        // Halkan ku qor xogtaada Firebase haddii aad rabto inay si joogto ah ugu dhex jirto koodka,
+        // ama Admin-ku wuxuu si toos ah uga buuxin karaa bogga dhexdiisa (badhanka "Firebase Sync").
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "",
+            authDomain: "",
+            databaseURL: "",
+            projectId: ""
+        };
+
+        const FIREBASE_CFG_KEY = 'IIDAAN_FIREBASE_CONFIG_V1';
+        let fbDb = null;
+        let isFirebaseLive = false;
+        let suppressCloudPush = false;
+
+        function getActiveFirebaseConfig() {
+            // 1. Check URL parameter ?fb=base64_json (si link hal mar la wadaago uu toos ugu xirmo)
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const fbParam = params.get('fb');
+                if (fbParam) {
+                    const decoded = JSON.parse(atob(fbParam));
+                    if (decoded && decoded.databaseURL && decoded.apiKey) {
+                        localStorage.setItem(FIREBASE_CFG_KEY, JSON.stringify(decoded));
+                        return decoded;
+                    }
+                }
+            } catch (e) {}
+
+            // 2. Check saved localStorage config
+            try {
+                const saved = localStorage.getItem(FIREBASE_CFG_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && parsed.databaseURL && parsed.apiKey) return parsed;
+                }
+            } catch (e) {}
+
+            // 3. Fallback to hardcoded DEFAULT_FIREBASE_CONFIG
+            if (DEFAULT_FIREBASE_CONFIG.databaseURL && DEFAULT_FIREBASE_CONFIG.apiKey) {
+                return DEFAULT_FIREBASE_CONFIG;
+            }
+            return null;
+        }
+
+        function updateCloudSyncBadge(connected, labelText) {
+            const dot = document.getElementById('cloud-sync-dot');
+            const label = document.getElementById('cloud-sync-label');
+            const banner = document.getElementById('firebase-status-banner');
+            if (dot && label) {
+                if (connected) {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                    label.textContent = labelText || 'Live Sync: Shaqaynaya';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                    label.textContent = labelText || 'Local Mode (Ku xir Firebase)';
+                }
+            }
+            if (banner) {
+                if (connected) {
+                    banner.className = 'bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-emerald-950';
+                    banner.innerHTML = '<strong>✅ Live Realtime Sync Waa Shaqaynayaa:</strong> Isbeddel kasta oo lagu sameeyo qiimaha badeecadaha, dalabaadka, ama fariimaha caawinaadda isla markiiba wuu ka muuqanayaa dhammaan kombiyuutarrada iyo telefoonnada.';
+                } else {
+                    banner.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-950';
+                    banner.innerHTML = '<strong>Xaaladda:</strong> Hadda wuxuu ku shaqaynayaa <strong>Local Browser</strong>. Geli xogta mashruucaaga Firebase hoose si dhammaan kombiyuutarrada iyo telefoonnadu ay si toos ah isku cusboonaysiiyaan.';
+                }
+            }
+        }
+
+        function initFirebaseRealtimeSync() {
+            const cfg = getActiveFirebaseConfig();
+            if (!cfg || typeof firebase === 'undefined') {
+                isFirebaseLive = false;
+                updateCloudSyncBadge(false);
+                return;
+            }
+
+            try {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(cfg);
+                }
+                fbDb = firebase.database();
+
+                // Monitor Firebase connection state (.info/connected)
+                fbDb.ref('.info/connected').on('value', (snap) => {
+                    const online = snap.val() === true;
+                    isFirebaseLive = online;
+                    updateCloudSyncBadge(online, online ? 'Live Cloud Sync (Online)' : 'Dib u xiraya...');
+                });
+
+                // 1. REALTIME LISTENER: QIIMAHA BADEECADAHA (PRICES)
+                fbDb.ref('iidaan/prices').on('value', (snapshot) => {
+                    const cloudPrices = snapshot.val();
+                    if (!cloudPrices) {
+                        // Seed initial prices to cloud if empty
+                        fbDb.ref('iidaan/prices').set(pricesDB);
+                        return;
+                    }
+                    suppressCloudPush = true;
+                    Object.keys(DEFAULT_PRICES).forEach(pid => {
+                        if (cloudPrices[pid]) {
+                            const w = parseFloat(cloudPrices[pid].wholesale);
+                            const r = parseFloat(cloudPrices[pid].retail);
+                            pricesDB[pid] = {
+                                wholesale: (!isNaN(w) && w >= 0) ? +w.toFixed(2) : DEFAULT_PRICES[pid].wholesale,
+                                retail: (!isNaN(r) && r >= 0) ? +r.toFixed(2) : DEFAULT_PRICES[pid].retail
+                            };
+                        }
+                    });
+                    localStorage.setItem(PRICES_KEY, JSON.stringify(pricesDB));
+                    // Recalculate any active cart items with new live prices
+                    if (Array.isArray(cart) && cart.length > 0) {
+                        cart.forEach(item => recalculateCartItemTier(item));
+                        updateCartUI();
+                    }
+                    renderHomeSamples();
+                    renderSaliidAdminBox();
+                    renderSaliidStorefront();
+                    renderBurSection();
+                    suppressCloudPush = false;
+                });
+
+                // 2. REALTIME LISTENER: DALABAADKA (ORDERS)
+                fbDb.ref('iidaan/orders').on('value', (snapshot) => {
+                    const cloudOrders = snapshot.val();
+                    if (cloudOrders === null) {
+                        if (ordersDB.length > 0) {
+                            fbDb.ref('iidaan/orders').set(ordersDB);
+                        }
+                        return;
+                    }
+                    suppressCloudPush = true;
+                    ordersDB = Array.isArray(cloudOrders) ? cloudOrders : Object.values(cloudOrders);
+                    localStorage.setItem(ORDERS_KEY, JSON.stringify(ordersDB));
+                    updatePendingBadge();
+                    renderAdminOrders();
+                    suppressCloudPush = false;
+                });
+
+                // 3. REALTIME LISTENER: FARIIMAHA CAAWINAADDA & CABASHADA (MESSAGES)
+                fbDb.ref('iidaan/messages').on('value', (snapshot) => {
+                    const cloudMsgs = snapshot.val();
+                    if (cloudMsgs === null) {
+                        if (messagesDB.length > 0) {
+                            fbDb.ref('iidaan/messages').set(messagesDB);
+                        }
+                        return;
+                    }
+                    suppressCloudPush = true;
+                    const prevCount = messagesDB.length;
+                    messagesDB = Array.isArray(cloudMsgs) ? cloudMsgs : Object.values(cloudMsgs);
+                    localStorage.setItem(MESSAGES_KEY, JSON.stringify(messagesDB));
+                    renderCustomerMessages();
+                    if (messagesDB.length > prevCount && isAuthenticated()) {
+                        showToast('📩 Fariin cusub oo caawinaad/cabasho ah ayaa soo dhacday!');
+                    }
+                    suppressCloudPush = false;
+                });
+
+                // 4. REALTIME LISTENER: SAWIRRADA BADEECADAHA (IMAGES)
+                fbDb.ref('iidaan/images').on('value', (snapshot) => {
+                    const cloudImgs = snapshot.val();
+                    if (!cloudImgs) {
+                        if (Object.keys(imagesDB).length > 0) {
+                            fbDb.ref('iidaan/images').set(imagesDB);
+                        }
+                        return;
+                    }
+                    suppressCloudPush = true;
+                    imagesDB = cloudImgs;
+                    localStorage.setItem(IMAGES_KEY, JSON.stringify(imagesDB));
+                    renderAllViews();
+                    suppressCloudPush = false;
+                });
+
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                isFirebaseLive = false;
+                updateCloudSyncBadge(false, 'Khalad Firebase Config');
+            }
+        }
+
+        function openFirebaseSetupModal() {
+            const cfg = getActiveFirebaseConfig() || DEFAULT_FIREBASE_CONFIG;
+            document.getElementById('fb-apiKey').value = cfg.apiKey || '';
+            document.getElementById('fb-authDomain').value = cfg.authDomain || '';
+            document.getElementById('fb-databaseURL').value = cfg.databaseURL || '';
+            document.getElementById('fb-projectId').value = cfg.projectId || '';
+            updateCloudSyncBadge(isFirebaseLive);
+            document.getElementById('firebase-setup-modal').classList.remove('hidden');
+        }
+
+        function closeFirebaseSetupModal() {
+            document.getElementById('firebase-setup-modal').classList.add('hidden');
+        }
+
+        function saveFirebaseConfigFromUI(e) {
+            e.preventDefault();
+            if (!isAdmin()) {
+                showToast('Kaliya Admin ayaa beddeli kara xiriirka Firebase.');
+                return;
+            }
+            const newCfg = {
+                apiKey: document.getElementById('fb-apiKey').value.trim(),
+                authDomain: document.getElementById('fb-authDomain').value.trim(),
+                databaseURL: document.getElementById('fb-databaseURL').value.trim().replace(/\/$/, ''),
+                projectId: document.getElementById('fb-projectId').value.trim()
+            };
+            localStorage.setItem(FIREBASE_CFG_KEY, JSON.stringify(newCfg));
+            closeFirebaseSetupModal();
+            showToast('Xogta Firebase waa la kaydiyay — dib ayaa loo cusboonaysiinayaa...');
+            setTimeout(() => window.location.reload(), 600);
+        }
+
+        function disconnectFirebaseConfig() {
+            if (!isAdmin()) return;
+            localStorage.removeItem(FIREBASE_CFG_KEY);
+            closeFirebaseSetupModal();
+            showToast('Xiriirkii Firebase waa laga jaray.');
+            setTimeout(() => window.location.reload(), 500);
+        }
+
         // =========================================================
         // 1. STORAGE KEYS & DEFAULT DATA
         // =========================================================
@@ -1180,11 +1479,17 @@
 
         function savePrices() {
             localStorage.setItem(PRICES_KEY, JSON.stringify(pricesDB));
+            if (fbDb && !suppressCloudPush) {
+                fbDb.ref('iidaan/prices').set(pricesDB).catch(err => console.warn('Cloud prices sync error:', err));
+            }
         }
 
         function saveOrders() {
             localStorage.setItem(ORDERS_KEY, JSON.stringify(ordersDB));
             updatePendingBadge();
+            if (fbDb && !suppressCloudPush) {
+                fbDb.ref('iidaan/orders').set(ordersDB).catch(err => console.warn('Cloud orders sync error:', err));
+            }
         }
 
         function saveImages() {
@@ -1193,10 +1498,16 @@
             } catch (e) {
                 showToast('Xusuusta sawirrada localStorage way buuxsantay; dooro sawir ka yar.');
             }
+            if (fbDb && !suppressCloudPush) {
+                fbDb.ref('iidaan/images').set(imagesDB).catch(err => console.warn('Cloud images sync error:', err));
+            }
         }
 
         function saveMessages() {
             localStorage.setItem(MESSAGES_KEY, JSON.stringify(messagesDB));
+            if (fbDb && !suppressCloudPush) {
+                fbDb.ref('iidaan/messages').set(messagesDB).catch(err => console.warn('Cloud messages sync error:', err));
+            }
         }
 
         function updatePendingBadge() {
@@ -3393,6 +3704,7 @@
             loadAllData();
             updateAuthUI();
             navigateTo('home');
+            initFirebaseRealtimeSync();
         });
     </script>
 </body>
